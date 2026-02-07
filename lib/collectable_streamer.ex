@@ -5,18 +5,18 @@ defmodule CollectableStreamer do
   ## Example
 
       iex> import ExUnit.CaptureIO
-      iex> callback = fn line -> IO.puts("Received line: #{line}") end
-      iex> streamer = CollectableStreamer.new(callback)
+      iex> fun = fn line -> IO.puts("Received line: #{line}") end
+      iex> streamer = CollectableStreamer.new(fun)
       iex> capture_io(fn -> System.cmd("echo", ["Hello, World!"], into: streamer) end)
       "Received line: Hello, World!\n"
   """
 
   @behaviour Collectable
 
-  defstruct [:callback]
+  defstruct [:fun]
 
-  def new(callback) when is_function(callback, 1) do
-    %__MODULE__{callback: callback}
+  def new(fun) when is_function(fun, 1) do
+    %__MODULE__{fun: fun}
   end
 
   def into(streamer) do
@@ -25,7 +25,7 @@ defmodule CollectableStreamer do
       fn
         streamer, {:cont, item} ->
           trimmed = String.replace_suffix(item, "\n", "")
-          streamer.callback.(trimmed)
+          streamer.fun.(trimmed)
           streamer
 
         streamer, :done ->

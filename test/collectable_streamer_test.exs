@@ -2,16 +2,16 @@ defmodule CollectableStreamerTest do
   use ExUnit.Case
   doctest CollectableStreamer
 
-  test "calls the callback for each item as it arrives" do
+  test "calls fun for each item as it arrives" do
     import ExUnit.CaptureIO
 
-    callback = fn line ->
+    fun = fn line ->
       date_time = DateTime.utc_now()
       micro_unix = DateTime.to_unix(date_time, :microsecond)
       IO.puts("#{line}:#{micro_unix}")
     end
 
-    streamer = CollectableStreamer.new(callback)
+    streamer = CollectableStreamer.new(fun)
 
     # The script prints 1, 2, 3 with a 100ms delay between each print
     output =

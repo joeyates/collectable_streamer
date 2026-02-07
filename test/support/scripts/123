@@ -1,0 +1,9 @@
+#!/usr/bin/env elixir
+
+Enum.each(
+  1..3//1,
+  fn number ->
+    IO.puts(number)
+    Process.sleep(100)
+  end
+)

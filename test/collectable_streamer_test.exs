@@ -19,10 +19,10 @@ defmodule CollectableStreamerTest do
         System.cmd("#{__DIR__}/support/scripts/123", [], into: streamer)
       end)
 
-    lines = String.split(output, "\n", trim: true)
-
-    {[delay_1, delay_2], _last} =
-      Enum.reduce(lines, {[], nil}, fn line, {acc, previous} ->
+    [delay_1, delay_2] =
+      output
+      |> String.split("\n", trim: true)
+      |> Enum.reduce({[], nil}, fn line, {acc, previous} ->
         [_, timestamp] = String.split(line, ":")
         time = String.to_integer(timestamp)
 
@@ -33,6 +33,8 @@ defmodule CollectableStreamerTest do
           {acc, time}
         end
       end)
+      |> elem(0)
+      |> Enum.reverse()
 
     assert_in_delta delay_1, 100_000, 2_000
     assert_in_delta delay_2, 100_000, 2_000

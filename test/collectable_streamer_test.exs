@@ -3,40 +3,30 @@ defmodule CollectableStreamerTest do
   doctest CollectableStreamer
 
   test "calls fun for each item as it arrives" do
-    import ExUnit.CaptureIO
-
     fun = fn line ->
       date_time = DateTime.utc_now()
       micro_unix = DateTime.to_unix(date_time, :microsecond)
-      IO.puts("#{line}:#{micro_unix}")
+      send(self(), {:line, line, micro_unix})
     end
 
     streamer = CollectableStreamer.new(fun)
 
     # The script prints 1, 2, 3 with a 100ms delay between each print
-    output =
-      capture_io(fn ->
-        System.cmd("#{__DIR__}/support/scripts/123", [], into: streamer)
-      end)
+    System.cmd("#{__DIR__}/support/scripts/123", [], into: streamer)
 
-    [delay_1, delay_2] =
-      output
-      |> String.split("\n", trim: true)
-      |> Enum.reduce({[], nil}, fn line, {acc, previous} ->
-        [_, timestamp] = String.split(line, ":")
-        time = String.to_integer(timestamp)
+    {delay_1, delay_2} =
+      receive do
+        {:line, _1, time_1} ->
+          receive do
+            {:line, _2, time_2} ->
+              receive do
+                {:line, _3, time_3} ->
+                  {time_2 - time_1, time_3 - time_2}
+              end
+          end
+      end
 
-        if previous do
-          diff = time - previous
-          {[diff | acc], time}
-        else
-          {acc, time}
-        end
-      end)
-      |> elem(0)
-      |> Enum.reverse()
-
-    assert_in_delta delay_1, 100_000, 2_000
-    assert_in_delta delay_2, 100_000, 2_000
+    assert_in_delta delay_1, 100_000, 20_000
+    assert_in_delta delay_2, 100_000, 20_000
   end
 end

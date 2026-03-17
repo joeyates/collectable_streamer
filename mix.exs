@@ -1,9 +1,9 @@
 defmodule CollectableStreamer.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
 
-  def project do
+  def project() do
     [
       app: :collectable_streamer,
       version: @version,
@@ -16,7 +16,7 @@ defmodule CollectableStreamer.MixProject do
     ]
   end
 
-  def application do
+  def application() do
     []
   end
 

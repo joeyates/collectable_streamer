@@ -5,7 +5,7 @@ defmodule CollectableStreamer do
   ## Example
 
       iex> import ExUnit.CaptureIO
-      iex> fun = fn line -> IO.puts("Received line: #{line}") end
+      iex> fun = fn line -> IO.write("Received line: #{line}") end
       iex> streamer = CollectableStreamer.new(fun)
       iex> capture_io(fn -> System.cmd("echo", ["Hello, World!"], into: streamer) end)
       "Received line: Hello, World!\n"
@@ -13,10 +13,20 @@ defmodule CollectableStreamer do
 
   @behaviour Collectable
 
-  defstruct [:fun]
+  defstruct [:fun, collect: true, buffer: []]
 
-  def new(fun) when is_function(fun, 1) do
-    %__MODULE__{fun: fun}
+  @doc """
+  Creates a new CollectableStreamer.
+
+  ## Options
+
+  * `:collect` - If set to `false`, the streamer will not collect all lines into a buffer,
+    this may be useful for long-running commands where you want to process lines on the fly
+    without consuming memory. Default is `true`.
+  """
+  def new(fun, opts \\ []) when is_function(fun, 1) do
+    collect = Keyword.get(opts, :collect, true)
+    %__MODULE__{fun: fun, collect: collect}
   end
 
   def into(streamer) do
@@ -24,12 +34,22 @@ defmodule CollectableStreamer do
       streamer,
       fn
         streamer, {:cont, item} ->
-          trimmed = String.replace_suffix(item, "\n", "")
-          streamer.fun.(trimmed)
-          streamer
+          streamer.fun.(item)
+
+          if streamer.collect do
+            buffer = [item | streamer.buffer]
+            %{streamer | buffer: buffer}
+          else
+            streamer
+          end
 
         streamer, :done ->
-          streamer
+          if streamer.collect do
+            buffer = Enum.reverse(streamer.buffer)
+            %{streamer | buffer: buffer}
+          else
+            streamer
+          end
 
         _streamer, :halt ->
           :ok
@@ -40,6 +60,16 @@ defmodule CollectableStreamer do
   defimpl Collectable do
     def into(streamer) do
       CollectableStreamer.into(streamer)
+    end
+  end
+
+  defimpl String.Chars do
+    def to_string(%CollectableStreamer{collect: true, buffer: buffer}) do
+      IO.chardata_to_string(buffer)
+    end
+
+    def to_string(%CollectableStreamer{}) do
+      "to_string(#{__MODULE__}): Collecting is disabled. No output available."
     end
   end
 end
